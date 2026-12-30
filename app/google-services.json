@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "684049081992",
+    "project_id": "tutormate-95bc5",
+    "storage_bucket": "tutormate-95bc5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:684049081992:android:540c5ab0fa910b0a37a13d",
+        "android_client_info": {
+          "package_name": "com.tutormate.teacher"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_4dbm0r9Wlx1p0kwt23am6huTVEz-qUY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
