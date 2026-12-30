@@ -2,6 +2,7 @@
 package com.tutormate.teacher;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -29,6 +30,10 @@ public class MainActivity extends Activity {
         } else {
             showLogin();
         }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private GradientDrawable shape(int color) {
@@ -72,7 +77,7 @@ public class MainActivity extends Activity {
         email.setPadding(20, 12, 20, 12);
 
         LinearLayout.LayoutParams fieldParams =
-            new LinearLayout.LayoutParams(-1, 58);
+            new LinearLayout.LayoutParams(-1, dp(56));
         fieldParams.setMargins(0, 35, 0, 14);
         layout.addView(email, fieldParams);
 
@@ -90,7 +95,7 @@ public class MainActivity extends Activity {
         login.setBackground(shape(navy));
 
         LinearLayout.LayoutParams btnParams =
-            new LinearLayout.LayoutParams(-1, 58);
+            new LinearLayout.LayoutParams(-1, dp(56));
         btnParams.setMargins(0, 25, 0, 0);
         layout.addView(login, btnParams);
 
@@ -128,6 +133,8 @@ public class MainActivity extends Activity {
 
     private void showDashboard() {
         ScrollView scroll = new ScrollView(this);
+        scroll.setFitsSystemWindows(true);
+        scroll.setBackgroundColor(Color.rgb(244, 247, 252));
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -175,7 +182,7 @@ public class MainActivity extends Activity {
     private void addCard(String heading, String description) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(20, 16, 20, 16);
+        card.setPadding(dp(20), dp(16), dp(20), dp(16));
         card.setBackground(shape(Color.WHITE));
 
         TextView h = text(heading, 19, navy);
@@ -186,8 +193,16 @@ public class MainActivity extends Activity {
         card.addView(d);
 
         LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(-1, 100);
+            new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, 14, 0, 0);
         root.addView(card, params);
+
+        if (heading.endsWith("Students")) {
+            card.setOnClickListener(v ->
+                startActivity(new Intent(this, StudentsActivity.class)));
+        } else {
+            card.setOnClickListener(v ->
+                Toast.makeText(this, "Coming soon", Toast.LENGTH_SHORT).show());
+        }
     }
 }
