@@ -180,10 +180,34 @@ public class MainActivity extends Activity {
                             info.setText("Record not found. Contact your teacher.");
                             return;
                         }
+                        String who = d.getString("studentId") + " " + d.getString("name");
+                        for (String mode : new String[]{"quiz", "exam", "note", "routine", "notice", "assignment"}) {
+                            Button b = new Button(this);
+                            b.setText(mode.toUpperCase(java.util.Locale.ROOT));
+                            b.setOnClickListener(v -> startActivity(new Intent(this, LearnActivity.class)
+                                .putExtra("mode", mode).putExtra("tid", teacherId).putExtra("name", who)
+                                .putExtra("cls", d.getString("className"))));
+                            box.addView(b);
+                        }
+                        Button pass = new Button(this);
+                        pass.setText("CHANGE PASSWORD");
+                        pass.setOnClickListener(v -> changePassword());
+                        box.addView(pass);
+                        int present = 0, total = 0;
+                        Object att = d.get("attendance");
+                        if (att instanceof java.util.Map) {
+                            for (Object value : ((java.util.Map<?, ?>) att).values()) {
+                                total++;
+                                if ("P".equals(value)) present++;
+                            }
+                        }
+                        String marks = d.getString("marks");
+                        String extra = "\nAttendance: " + present + "/" + total
+                            + "\nResults:\n" + (marks == null ? "Not yet" : marks);
                         info.setText("Name: " + d.getString("name")
                             + "\nID: " + d.getString("studentId")
                             + "\nClass: " + d.getString("className")
-                            + "\nRoll: " + d.getString("roll"));
+                            + "\nRoll: " + d.getString("roll") + extra);
                     })
                     .addOnFailureListener(this, x -> info.setText("Could not load: " + x.getMessage()));
             })
@@ -222,6 +246,10 @@ public class MainActivity extends Activity {
                 "Send notices to students");
         addCard("📋  Assignments",
                 "Homework and submissions");
+        addCard("❓  Quiz",
+                "MCQ tests and live answers");
+        addCard("🗓  Routine",
+                "Class routine");
         addCard("⚙️  Settings",
                 "App and account settings");
 
@@ -236,6 +264,38 @@ public class MainActivity extends Activity {
 
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    private void changePassword() {
+        EditText input = new EditText(this);
+        input.setHint("New password (min 6)");
+        new android.app.AlertDialog.Builder(this).setTitle("Change password").setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", (a, w) -> {
+                String p = input.getText().toString().trim();
+                if (p.length() < 6) {
+                    Toast.makeText(this, "Password needs 6 characters", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                auth.getCurrentUser().updatePassword(p).addOnCompleteListener(t ->
+                    Toast.makeText(this, t.isSuccessful() ? "Password changed"
+                        : "Failed. Log out, log in and try again.", Toast.LENGTH_LONG).show());
+            }).show();
+    }
+
+    private String modeOf(String heading) {
+        if (heading.endsWith("Quiz")) return "quiz";
+        if (heading.endsWith("Examinations")) return "exam";
+        if (heading.endsWith("Routine")) return "routine";
+        if (heading.endsWith("Notices")) return "notice";
+        if (heading.endsWith("Study Materials")) return "note";
+        if (heading.endsWith("Assignments")) return "assignment";
+        return null;
+    }
+
+    private void open(String mode, String teacherId, boolean isTeacher, String name) {
+        startActivity(new Intent(this, LearnActivity.class).putExtra("mode", mode)
+            .putExtra("tid", teacherId).putExtra("teacher", isTeacher).putExtra("name", name));
     }
 
     private void addCard(String heading, String description) {
@@ -259,9 +319,15 @@ public class MainActivity extends Activity {
         if (heading.endsWith("Students")) {
             card.setOnClickListener(v ->
                 startActivity(new Intent(this, StudentsActivity.class)));
-        } else {
+        } else if (heading.endsWith("Attendance") || heading.endsWith("Results")) {
+            String mode = heading.endsWith("Results") ? "results" : "attendance";
             card.setOnClickListener(v ->
-                Toast.makeText(this, "Coming soon", Toast.LENGTH_SHORT).show());
+                startActivity(new Intent(this, ManageActivity.class).putExtra("mode", mode)));
+        } else if (heading.endsWith("Settings")) {
+            card.setOnClickListener(v -> changePassword());
+        } else if (modeOf(heading) != null) {
+            card.setOnClickListener(v ->
+                open(modeOf(heading), auth.getCurrentUser().getUid(), true, null));
         }
     }
 }
