@@ -13,6 +13,7 @@ import android.text.TextWatcher;
 import android.view.View;
 import android.widget.*;
 
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.*;
@@ -20,6 +21,8 @@ import com.google.firebase.firestore.*;
 import java.util.*;
 
 public class StudentsActivity extends Activity {
+
+    static final String STUDENT_DOMAIN = "@tutormate.example";
 
     private final int navy = Color.rgb(24, 48, 82);
     private final int blue = Color.rgb(48, 105, 180);
@@ -234,6 +237,10 @@ public class StudentsActivity extends Activity {
         });
 
         if (student != null) {
+            Button account = button("CREATE LOGIN", blue);
+            add(box, account, 10);
+            account.setOnClickListener(v -> askPassword(student));
+
             Button delete = button("DELETE", Color.rgb(190, 45, 45));
             add(box, delete, 10);
             delete.setOnClickListener(v -> new AlertDialog.Builder(this)
@@ -252,6 +259,46 @@ public class StudentsActivity extends Activity {
         back.setText("BACK");
         back.setOnClickListener(v -> showList());
         add(box, back, 10);
+    }
+
+    private void askPassword(DocumentSnapshot student) {
+        EditText input = new EditText(this);
+        input.setHint("Password (min 6)");
+        new AlertDialog.Builder(this)
+            .setTitle("Login for " + value(student, "studentId"))
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (dialog, which) -> {
+                String password = input.getText().toString().trim();
+                if (password.length() < 6) toast("Password needs 6 characters");
+                else createLogin(student, password);
+            })
+            .show();
+    }
+
+    // A second Firebase app is used so the teacher stays signed in
+    private void createLogin(DocumentSnapshot student, String password) {
+        FirebaseApp second = null;
+        for (FirebaseApp app : FirebaseApp.getApps(this))
+            if (app.getName().equals("creator")) second = app;
+        if (second == null)
+            second = FirebaseApp.initializeApp(getApplicationContext(),
+                FirebaseApp.getInstance().getOptions(), "creator");
+        FirebaseAuth creator = FirebaseAuth.getInstance(second);
+        String email = value(student, "studentId").toLowerCase(Locale.ROOT) + STUDENT_DOMAIN;
+
+        creator.createUserWithEmailAndPassword(email, password)
+            .addOnSuccessListener(result -> {
+                Map<String, Object> link = new HashMap<>();
+                link.put("teacherId", teacher.getId());
+                link.put("studentDocId", student.getId());
+                FirebaseFirestore.getInstance().collection("studentAccounts")
+                    .document(result.getUser().getUid()).set(link)
+                    .addOnSuccessListener(x -> toast("Login created"))
+                    .addOnFailureListener(e -> toast("Link failed: " + e.getMessage()));
+                creator.signOut();
+            })
+            .addOnFailureListener(e -> toast("Failed: " + e.getMessage()));
     }
 
     // The counter and the student are written together, so IDs never repeat

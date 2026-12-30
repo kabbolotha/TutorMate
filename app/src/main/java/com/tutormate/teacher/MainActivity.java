@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.widget.*;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 public class MainActivity extends Activity {
 
@@ -26,7 +27,7 @@ public class MainActivity extends Activity {
         auth = FirebaseAuth.getInstance();
 
         if (auth.getCurrentUser() != null) {
-            showDashboard();
+            openHome();
         } else {
             showLogin();
         }
@@ -65,12 +66,12 @@ public class MainActivity extends Activity {
         layout.addView(title);
 
         TextView subtitle = text(
-            "TEACHER LOGIN", 16, blue);
+            "TEACHER / STUDENT LOGIN", 16, blue);
         subtitle.setGravity(Gravity.CENTER);
         layout.addView(subtitle);
 
         EditText email = new EditText(this);
-        email.setHint("Email Address");
+        email.setHint("Email or Student ID");
         email.setSingleLine(true);
         email.setInputType(33);
         email.setBackground(shape(Color.WHITE));
@@ -115,12 +116,15 @@ public class MainActivity extends Activity {
             login.setEnabled(false);
             status.setText("Signing in...");
 
-            auth.signInWithEmailAndPassword(e, p)
+            String loginEmail = e.contains("@") ? e
+                : e.toLowerCase(java.util.Locale.ROOT) + StudentsActivity.STUDENT_DOMAIN;
+
+            auth.signInWithEmailAndPassword(loginEmail, p)
                 .addOnCompleteListener(task -> {
                     login.setEnabled(true);
 
                     if (task.isSuccessful()) {
-                        showDashboard();
+                        openHome();
                     } else {
                         status.setText(
                             "Login failed. Check your details.");
@@ -129,6 +133,61 @@ public class MainActivity extends Activity {
         });
 
         setContentView(layout);
+    }
+
+    private void openHome() {
+        String email = auth.getCurrentUser().getEmail();
+        if (email != null && email.endsWith(StudentsActivity.STUDENT_DOMAIN)) {
+            showStudent();
+        } else {
+            showDashboard();
+        }
+    }
+
+    private void showStudent() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFitsSystemWindows(true);
+        scroll.setBackgroundColor(Color.rgb(244, 247, 252));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(20), dp(16), dp(20));
+        box.addView(text("My Profile", 26, navy));
+        TextView info = text("Loading...", 18, Color.DKGRAY);
+        box.addView(info);
+        Button logout = new Button(this);
+        logout.setText("LOG OUT");
+        logout.setOnClickListener(v -> {
+            auth.signOut();
+            showLogin();
+        });
+        box.addView(logout);
+        scroll.addView(box);
+        setContentView(scroll);
+
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("studentAccounts").document(auth.getCurrentUser().getUid()).get()
+            .addOnSuccessListener(this, account -> {
+                String teacherId = account.getString("teacherId");
+                String docId = account.getString("studentDocId");
+                if (teacherId == null || docId == null) {
+                    info.setText("Account not linked. Contact your teacher.");
+                    return;
+                }
+                db.collection("teachers").document(teacherId)
+                    .collection("students").document(docId).get()
+                    .addOnSuccessListener(this, d -> {
+                        if (!d.exists()) {
+                            info.setText("Record not found. Contact your teacher.");
+                            return;
+                        }
+                        info.setText("Name: " + d.getString("name")
+                            + "\nID: " + d.getString("studentId")
+                            + "\nClass: " + d.getString("className")
+                            + "\nRoll: " + d.getString("roll"));
+                    })
+                    .addOnFailureListener(this, x -> info.setText("Could not load: " + x.getMessage()));
+            })
+            .addOnFailureListener(this, x -> info.setText("Could not load: " + x.getMessage()));
     }
 
     private void showDashboard() {
